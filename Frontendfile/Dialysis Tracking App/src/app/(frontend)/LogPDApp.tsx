@@ -329,10 +329,26 @@ function TreatmentForm({
   onSave: () => void
 }) {
   const option = treatmentOptions.find((item) => item.id === kind)!
-  const now = new Date()
-  const defaultDate = now.toISOString().slice(0, 10)
-  const defaultTime = now.toTimeString().slice(0, 5)
+const now = new Date()
+const defaultDate = `${now.getFullYear()}-${String(
+  now.getMonth() + 1
+).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+const defaultTime = now.toTimeString().slice(0, 5)
+const [treatmentDate, setTreatmentDate] = useState(defaultDate)
+const [treatmentTime, setTreatmentTime] = useState(defaultTime)
   const [editedFields, setEditedFields] = useState<string[]>([])
+  const [weightUnit, setWeightUnit] = useState<'kg' | 'lb'>('kg')
+  const [bodyWeight, setBodyWeight] = useState('')
+  const [temperatureUnit, setTemperatureUnit] = useState<'C' | 'F'>('F')
+  const [temperature, setTemperature] = useState('')
+  const [systolic, setSystolic] = useState('')
+  const [diastolic, setDiastolic] = useState('')
+  const [pulse, setPulse] = useState('')
+const [amountIn, setAmountIn] = useState('')
+const [drainageOut, setDrainageOut] = useState('')
+const [bloodSugar, setBloodSugar] = useState('')
+const [bloodSugarUnit, setBloodSugarUnit] = useState<'mg/dL' | 'mmol/L'>('mg/dL')
+const [comments, setComments] = useState('')
 
   function suggestedInput(name: string) {
     return {
@@ -343,9 +359,19 @@ function TreatmentForm({
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    onSave()
+  event.preventDefault()
+
+  const selectedDateTime = new Date(
+    `${treatmentDate}T${treatmentTime}`
+  )
+
+  if (selectedDateTime > new Date()) {
+    alert('Treatment date and time cannot be in the future.')
+    return
   }
+
+  onSave()
+}
 
   return (
     <main className={`treatment-form-page treatment-form-page--${kind}`}>
@@ -357,97 +383,682 @@ function TreatmentForm({
         </div>
 
         <form className="treatment-data-form" onSubmit={submit}>
+                    <p
+            style={{
+              fontSize: '13px',
+              color: '#62777e',
+              lineHeight: '1.5',
+              marginBottom: '12px',
+            }}
+          >
+            Enter the measurements available to you. If you are
+            unable to take a measurement, you may leave that
+            field blank.
+          </p>
           <label className="data-row">
             <span>Date</span>
-            <input defaultValue={defaultDate} required type="date" />
+            <input
+  aria-label="Treatment date"
+  type="date"
+  value={treatmentDate}
+  max={defaultDate}
+  required
+  onChange={(event) => {
+  setTreatmentDate(event.target.value)
+
+  event.currentTarget.form
+    ?.querySelector<HTMLInputElement>('input[type="time"]')
+    ?.setCustomValidity('')
+}}
+/>
           </label>
           <label className="data-row">
             <span>Time</span>
-            <input defaultValue={defaultTime} required type="time" />
+           <input
+  aria-label="Treatment time"
+  type="time"
+  value={treatmentTime}
+  max={treatmentDate === defaultDate ? defaultTime : undefined}
+  required
+  onChange={(event) => {
+    event.currentTarget.setCustomValidity('')
+    setTreatmentTime(event.target.value)
+  }}
+  onInvalid={(event) => {
+    const input = event.currentTarget
+
+    if (input.validity.valueMissing) {
+      input.setCustomValidity('Please enter the treatment time.')
+    } else if (input.validity.rangeOverflow) {
+      input.setCustomValidity(
+        'Treatment time cannot be in the future.'
+      )
+    }
+  }}
+/>
           </label>
-          <label className="data-row">
-            <span>Dry weight</span>
-            <div className="input-with-unit">
+                    <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+  Body weight
+</span>
+            <div
+             className="input-with-unit"
+             style={{
+                 display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'nowrap',
+                 gap: '8px',
+                  }}
+>
               <input
-                defaultValue="72.4"
+                aria-label="Body weight"
+                value={bodyWeight}
                 inputMode="decimal"
-                required
                 step="0.1"
                 type="number"
-                {...suggestedInput('dryWeight')}
+            min={weightUnit === 'kg' ? 20 : 44.1}
+max={weightUnit === 'kg' ? 350 : 771.6}
+                onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (
+    input.validity.rangeUnderflow ||
+    input.validity.rangeOverflow
+  ) {
+    input.setCustomValidity(
+      weightUnit === 'kg'
+        ? 'Please enter a body weight between 20 and 350 kg.'
+        : 'Please enter a body weight between 44.1 and 771.6 lb.'
+    )
+  }
+}}
+                onInput={(event) => {
+                  event.currentTarget.setCustomValidity('')
+                }}
+                onChange={(event) => {
+                  setBodyWeight(event.target.value)
+                }}
               />
-              <span>kg</span>
+             <select
+  style={{
+  width: '70px',
+  minWidth: '70px',
+  height: '54px',
+  padding: '0 8px',
+  border: '1px solid #c5d1d6',
+  borderRadius: '12px',
+  background: '#ffffff',
+  color: '#173c47',
+  fontSize: '14px',
+  fontWeight: 600,
+  cursor: 'pointer',
+  flexShrink: 0,
+  appearance: 'auto',
+}}
+  aria-label="Weight unit"
+  value={weightUnit}
+                onChange={(event) => {
+                  const newUnit = event.target.value as 'kg' | 'lb'
+
+                  if (bodyWeight !== '' && newUnit !== weightUnit) {
+                    const converted =
+                      newUnit === 'lb'
+                        ? Number(bodyWeight) * 2.20462262
+                        : Number(bodyWeight) / 2.20462262
+
+                    setBodyWeight(converted.toFixed(1))
+                  }
+
+                  setWeightUnit(newUnit)
+
+                  event.currentTarget.parentElement
+                    ?.querySelector('input')
+                    ?.setCustomValidity('')
+                }}
+              >
+                <option value="kg">kg</option>
+                <option value="lb">lb</option>
+              </select>
             </div>
-          </label>
-          <label className="data-row">
-            <span>Bag weight</span>
+          </div>
+                    <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              Amount in
+            </span>
+
             <div className="input-with-unit">
               <input
-                defaultValue="2.0"
-                inputMode="decimal"
-                required
-                step="0.1"
-                type="number"
-                {...suggestedInput('bagWeight')}
-              />
-              <span>kg</span>
-            </div>
-          </label>
-          <label className="data-row">
-            <span>Temperature</span>
-            <div className="input-with-unit">
-              <input
-                defaultValue="36.8"
-                inputMode="decimal"
-                required
-                step="0.1"
-                type="number"
-                {...suggestedInput('temperature')}
-              />
-              <span>°C</span>
-            </div>
-          </label>
-          <label className="data-row">
-            <span>Blood pressure</span>
-            <div className="blood-pressure-inputs">
-              <div className="input-with-unit">
-                <input
-                  aria-label="Systolic blood pressure"
-                  defaultValue="124"
-                  inputMode="numeric"
-                  required
-                  type="number"
-                  {...suggestedInput('systolic')}
-                />
-                <span>SYS</span>
-              </div>
-              <div className="input-with-unit">
-                <input
-                  aria-label="Diastolic blood pressure"
-                  defaultValue="78"
-                  inputMode="numeric"
-                  required
-                  type="number"
-                  {...suggestedInput('diastolic')}
-                />
-                <span>DIA</span>
-              </div>
-            </div>
-          </label>
-          <label className="data-row">
-            <span>Pulse</span>
-            <div className="input-with-unit">
-              <input
-                defaultValue="72"
+                aria-label="Amount in"
+                value={amountIn}
+                placeholder="2000"
                 inputMode="numeric"
-                required
                 type="number"
-                {...suggestedInput('pulse')}
+                min="0"
+max="5000"
+step="1"
+onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (
+    input.validity.rangeUnderflow ||
+    input.validity.rangeOverflow
+  ) {
+    input.setCustomValidity(
+      'Please enter an amount between 0 and 5000 mL.'
+    )
+  } else if (input.validity.stepMismatch) {
+    input.setCustomValidity(
+      'Please enter a whole number in mL.'
+    )
+  }
+}}
+onInput={(event) => {
+  event.currentTarget.setCustomValidity('')
+}}
+                onChange={(event) => {
+                  setAmountIn(event.target.value)
+                }}
+              />
+              <span>mL</span>
+            </div>
+          </div>
+
+          <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              Drainage out
+            </span>
+
+            <div className="input-with-unit">
+              <input
+                aria-label="Drainage out"
+                value={drainageOut}
+                placeholder="2300"
+                inputMode="numeric"
+                type="number"
+                min="0"
+max="6000"
+step="1"
+onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (
+    input.validity.rangeUnderflow ||
+    input.validity.rangeOverflow
+  ) {
+    input.setCustomValidity(
+      'Please enter a drainage volume between 0 and 6000 mL.'
+    )
+  } else if (input.validity.stepMismatch) {
+    input.setCustomValidity(
+      'Please enter a whole number in mL.'
+    )
+  }
+}}
+onInput={(event) => {
+  event.currentTarget.setCustomValidity('')
+}}
+                onChange={(event) => {
+                  setDrainageOut(event.target.value)
+                }}
+              />
+              <span>mL</span>
+            </div>
+          </div>
+                    <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              Temperature
+            </span>
+            <div
+              className="input-with-unit"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'nowrap',
+                gap: '8px',
+              }}
+            >
+                              <input
+                  aria-label="Temperature"
+                  value={temperature}
+                  inputMode="decimal"
+                  step="0.1"
+                  type="number"
+                  min={temperatureUnit === 'C' ? 25 : 77}
+                  max={temperatureUnit === 'C' ? 45 : 113}
+                  onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (
+    input.validity.rangeUnderflow ||
+    input.validity.rangeOverflow
+  ) {
+    input.setCustomValidity(
+      temperatureUnit === 'C'
+        ? 'Please enter a temperature between 25 and 45 °C.'
+        : 'Please enter a temperature between 77 and 113 °F.'
+    )
+  }
+}}
+                  onInput={(event) => {
+                    event.currentTarget.setCustomValidity('')
+                  }}
+                  onChange={(event) => {
+                    setTemperature(event.target.value)
+                  }}
+                />
+              <select
+                style={{
+                  width: '70px',
+                  minWidth: '70px',
+                  height: '54px',
+                  padding: '0 8px',
+                  border: '1px solid #d5d5d5',
+                  borderRadius: '12px',
+                  background: '#ffffff',
+                  color: '#173c47',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  appearance: 'auto',
+                }}
+                aria-label="Temperature unit"
+                value={temperatureUnit}
+                onChange={(event) => {
+                  const newUnit = event.target.value as 'C' | 'F'
+
+                  if (temperature !== '' && newUnit !== temperatureUnit) {
+                    const converted =
+                      newUnit === 'F'
+                        ? Number(temperature) * 9 / 5 + 32
+                        : (Number(temperature) - 32) * 5 / 9
+
+                    setTemperature(converted.toFixed(1))
+                  }
+
+                  setTemperatureUnit(newUnit)
+
+                  event.currentTarget.parentElement
+                    ?.querySelector('input')
+                    ?.setCustomValidity('')
+                }}
+              >
+                                <option value="F">°F</option>
+                <option value="C">°C</option>
+              </select>
+            </div>
+
+            {temperature !== '' &&
+              (Number(temperature) >= (temperatureUnit === 'C' ? 38 : 100.4) ||
+               Number(temperature) < (temperatureUnit === 'C' ? 35 : 95)) && (
+                <p
+                  role="status"
+                  style={{
+                    color: '#925400',
+                    fontSize: '13px',
+                    marginTop: '6px',
+                    lineHeight: '1.5',
+                  }}
+                >
+                  Your temperature is unusually{' '}
+                  {Number(temperature) >= (temperatureUnit === 'C' ? 38 : 100.4)
+                    ? 'high'
+                    : 'low'}.
+                  Please double-check your reading and selected unit.
+                  If confirmed, follow your dialysis care team's instructions.
+                </p>
+            )}
+
+          </div>
+                   <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              Blood pressure
+            </span>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                background: '#ffffff',
+                border: '1px solid #d5d5d5',
+                borderRadius: '12px',
+                padding: '0 12px',
+                height: '54px',
+                gap: '8px',
+              }}
+            >
+              <input
+                aria-label="Systolic blood pressure"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                step="1"
+                placeholder="120"
+                required={diastolic !== ''}
+                value={systolic}
+                onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (input.validity.valueMissing) {
+    input.setCustomValidity('Please enter the first blood pressure number.')
+  } else if (input.validity.rangeUnderflow || input.validity.stepMismatch) {
+    input.setCustomValidity('Please enter a positive whole number.')
+  }
+}}
+onInput={(event) => {
+  event.currentTarget.setCustomValidity('')
+}}
+                onChange={(event) => setSystolic(event.target.value)}
+                style={{
+                  width: '0',
+                  minWidth: 0,
+                  flex: 1,
+                  border: 'none',
+                  background: 'transparent',
+                  textAlign: 'center',
+                  padding: 0,
+                }}
+              />
+
+              <span style={{ fontSize: '20px', fontWeight: 600 }}>
+                /
+              </span>
+
+              <input
+                aria-label="Diastolic blood pressure"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                step="1"
+                placeholder="80"
+                required={systolic !== ''}
+                value={diastolic}
+                onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (input.validity.valueMissing) {
+    input.setCustomValidity('Please enter the second blood pressure number.')
+  } else if (input.validity.rangeUnderflow || input.validity.stepMismatch) {
+    input.setCustomValidity('Please enter a positive whole number.')
+  }
+}}
+onInput={(event) => {
+  event.currentTarget.setCustomValidity('')
+}}
+                onChange={(event) => setDiastolic(event.target.value)}
+                style={{
+                  width: '0',
+                  minWidth: 0,
+                  flex: 1,
+                  border: 'none',
+                  background: 'transparent',
+                  textAlign: 'center',
+                  padding: 0,
+                }}
+              />
+
+              <span style={{ fontSize: '12px', color: '#62777e' }}>
+                mmHg
+              </span>
+            </div>
+                        {systolic !== '' && diastolic !== '' && (
+              <div
+                role="status"
+                style={{
+                  color: '#925400',
+                  fontSize: '13px',
+                  marginTop: '6px',
+                  lineHeight: '1.5',
+                }}
+              >
+                {Number(systolic) <= Number(diastolic) ? (
+                  <p>
+                    Please double-check your reading. The first
+                    number should normally be higher than the second.
+                  </p>
+                ) : null}
+
+                {Number(systolic) > 180 || Number(diastolic) > 120 ? (
+                  <p>
+                    Your blood pressure is severely elevated.
+                    Recheck after one minute. If you have chest pain,
+                    shortness of breath, weakness, vision changes,
+                    or difficulty speaking, call 911.
+                    Otherwise, if the reading remains this high,
+                    contact your healthcare team immediately.
+                  </p>
+                ) : Number(systolic) >= 140 && Number(diastolic) < 60 ? (
+  <p>
+    Your first blood pressure number is unusually high,
+    and your second number is unusually low.
+    Please double-check your reading and follow
+    your dialysis care team's instructions.
+  </p>
+) : Number(systolic) >= 140 || Number(diastolic) >= 90 ? (
+                  <p>
+                    Your blood pressure is unusually high.
+                    Please double-check your reading and follow
+                    your dialysis care team's instructions.
+                  </p>
+                ) : Number(systolic) < 90 || Number(diastolic) < 60 ? (
+                  <p>
+                    Your blood pressure is unusually low.
+                    Please double-check your reading and follow
+                    your dialysis care team's instructions.
+                  </p>
+                ) : null}
+              </div>
+            )}
+          </div>
+                    <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              Pulse
+            </span>
+
+            <div className="input-with-unit">
+              <input
+                aria-label="Pulse"
+                value={pulse}
+                placeholder="72"
+                inputMode="numeric"
+                type="number"
+                min="1"
+                step="1"
+                onChange={(event) => setPulse(event.target.value)}
+                onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (
+    input.validity.rangeUnderflow ||
+    input.validity.stepMismatch
+  ) {
+    input.setCustomValidity(
+      'Please enter a positive whole number.'
+    )
+  }
+}}
+                onInput={(event) => {
+                  event.currentTarget.setCustomValidity('')
+                }}
               />
               <span>bpm</span>
             </div>
-          </label>
+                        {pulse !== '' &&
+  Number(pulse) > 0 &&
+  Number.isInteger(Number(pulse)) &&
+  (Number(pulse) < 60 || Number(pulse) > 100) && (
+                <p
+                  role="status"
+                  style={{
+                    color: '#925400',
+                    fontSize: '13px',
+                    marginTop: '6px',
+                    lineHeight: '1.5',
+                  }}
+                >
+                  Your pulse is unusually{' '}
+                  {Number(pulse) < 60 ? 'low' : 'high'} for a
+                  resting measurement. Please double-check your
+                  reading. If confirmed, follow your dialysis
+                  care team's instructions.
+                </p>
+              )}
+          </div>
+          <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              Blood sugar
+            </span>
 
+            <div
+              className="input-with-unit"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'nowrap',
+                gap: '8px',
+              }}
+            >
+              <input
+                aria-label="Blood sugar"
+                value={bloodSugar}
+                inputMode="decimal"
+                type="number"
+min={bloodSugarUnit === 'mg/dL' ? 1 : 0.1}
+max={bloodSugarUnit === 'mg/dL' ? 1000 : 55.5}
+step={bloodSugarUnit === 'mg/dL' ? '1' : '0.1'}
+onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (
+    input.validity.rangeUnderflow ||
+    input.validity.rangeOverflow
+  ) {
+    input.setCustomValidity(
+      bloodSugarUnit === 'mg/dL'
+        ? 'Please double-check your reading. Enter a value between 1 and 1000 mg/dL.'
+        : 'Please double-check your reading. Enter a value between 0.1 and 55.5 mmol/L.'
+    )
+  } else if (input.validity.stepMismatch) {
+    input.setCustomValidity(
+      bloodSugarUnit === 'mg/dL'
+        ? 'Please enter a whole number.'
+        : 'Please enter no more than one decimal place.'
+    )
+  }
+}}
+onInput={(event) => {
+  event.currentTarget.setCustomValidity('')
+}}
+                onChange={(event) => {
+                  setBloodSugar(event.target.value)
+                }}
+              />
+
+              <select
+                style={{
+                  width: '95px',
+                  minWidth: '95px',
+                  height: '54px',
+                  padding: '0 8px',
+                  border: '1px solid #d5d5d5',
+                  borderRadius: '12px',
+                  background: '#ffffff',
+                  color: '#173c47',
+                  fontSize: '14px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  appearance: 'auto',
+                }}
+                aria-label="Blood sugar unit"
+                value={bloodSugarUnit}
+                onChange={(event) => {
+                  const newUnit = event.target.value as
+                    'mg/dL' | 'mmol/L'
+
+                  if (bloodSugar !== '' && newUnit !== bloodSugarUnit) {
+                    const converted =
+                      newUnit === 'mmol/L'
+                        ? Number(bloodSugar) / 18.0182
+                        : Number(bloodSugar) * 18.0182
+
+                    setBloodSugar(
+                      converted.toFixed(newUnit === 'mmol/L' ? 1 : 0)
+                    )
+                  }
+
+                  setBloodSugarUnit(newUnit)
+                  event.currentTarget.parentElement
+  ?.querySelector('input')
+  ?.setCustomValidity('')
+                }}
+              >
+                <option value="mg/dL">mg/dL</option>
+                <option value="mmol/L">mmol/L</option>
+              </select>
+            </div>
+                        {bloodSugar !== '' &&
+              Number(bloodSugar) > 0 &&
+              (Number(bloodSugar) <
+                (bloodSugarUnit === 'mg/dL' ? 70 : 3.9) ||
+                Number(bloodSugar) >=
+                (bloodSugarUnit === 'mg/dL' ? 180 : 10)) && (
+                <p
+                  role="status"
+                  style={{
+                    color: '#925400',
+                    fontSize: '13px',
+                    marginTop: '6px',
+                    lineHeight: '1.5',
+                  }}
+                >
+                  {Number(bloodSugar) <
+                  (bloodSugarUnit === 'mg/dL' ? 70 : 3.9)
+                    ? 'Your blood sugar is low. Follow your prescribed low blood sugar treatment plan promptly.'
+                    : 'Your blood sugar is elevated. Please double-check your reading and follow your dialysis care team’s instructions.'}
+                </p>
+              )}
+          </div>
+                    <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              Medications / Comments
+            </span>
+
+            <textarea
+              aria-label="Medications and comments"
+              value={comments}
+              placeholder="Enter medications taken, symptoms, or additional observations..."
+              maxLength={2000}
+              rows={4}
+              onChange={(event) => {
+                setComments(event.target.value)
+              }}
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                minHeight: '110px',
+                padding: '14px',
+                border: '1px solid #d5d5d5',
+                borderRadius: '12px',
+                background: '#ffffff',
+                color: '#173c47',
+                fontSize: '14px',
+                fontFamily: 'inherit',
+                resize: 'vertical',
+              }}
+            />
+
+            <p
+              style={{
+                fontSize: '11px',
+                color: '#62777e',
+                textAlign: 'right',
+                marginTop: '4px',
+              }}
+            >
+              {comments.length}/2000 characters
+            </p>
+          </div>
           <button className="button button--blue" type="submit">
             Save {option.label.toLowerCase()} treatment <ArrowIcon />
           </button>
