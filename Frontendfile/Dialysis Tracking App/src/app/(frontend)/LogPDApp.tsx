@@ -16,6 +16,7 @@ import {
   type EmergencyContactView,
   type MoodEntryView,
   type PlanView,
+  type ReminderView,
 } from './actions'
 
 type Screen =
@@ -1569,13 +1570,23 @@ function EmergencyContacts({
     </main>
   )
 }
+type LocalReminder = {
+  id: string
+  type: 'dialysis' | 'medication' | 'other'
+  label: string
+  time: string
+  instructions: string
+  enabled: boolean
+}
 
 function Reminders({
+  userId,
   initialPlan,
   notificationsEnabled,
   onBack,
   onPlanChange,
 }: {
+  userId: string
   initialPlan: PlanView | null
   notificationsEnabled: boolean
   onBack: () => void
@@ -1585,20 +1596,287 @@ function Reminders({
   const [schedule, setSchedule] = useState<string[]>(
     initialPlan?.reminders.map((item) => item.time) ?? [],
   )
+  const [localReminders, setLocalReminders] = useState<LocalReminder[]>([])
+
+const [editingId, setEditingId] = useState<string | null>(null)
+
+const [draftReminder, setDraftReminder] = useState<LocalReminder>({
+  id: '',
+  type: 'dialysis',
+  label: '',
+  time: '',
+  instructions: '',
+  enabled: true,
+})
   const [notifications, setNotifications] = useState(notificationsEnabled)
   const [error, setError] = useState('')
   const [isPending, startTransition] = useTransition()
+  const storageKey = `logpd-care-reminders-${userId}`
 
-  function createSchedule() {
-    setError('')
-    startTransition(async () => {
-      const result = await savePlanAction(recommendation)
-      if (result.ok) {
-        setSchedule(result.data.reminders.map((item) => item.time))
-        onPlanChange(result.data)
-      } else setError(result.error)
-    })
+useEffect(() => {
+  try {
+    const saved = localStorage.getItem(storageKey)
+
+    if (saved) {
+      const data = JSON.parse(saved)
+
+      setLocalReminders(data.reminders ?? [])
+      setRecommendation(data.recommendation ?? '')
+    } else {
+      setLocalReminders([])
+      setRecommendation('')
+    }
+  } catch {
+    setLocalReminders([])
+    setRecommendation('')
+    setError('Unable to load saved reminders.')
   }
+}, [storageKey])
+function persistReminders(
+  reminders: LocalReminder[],
+  savedRecommendation: string
+) {
+  try {
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        reminders,
+        recommendation: savedRecommendation,
+      })
+    )
+
+    return true
+  } catch {
+    setError('Unable to save your reminders on this device.')
+    return false
+  }
+}
+function addReminder() {
+  setError('')
+  setDraftReminder({
+    id: crypto.randomUUID(),
+    type: 'dialysis',
+    label: '',
+    time: '',
+    instructions: '',
+    enabled: true,
+  })
+  setEditingId('new')
+}
+
+function editReminder(reminder: LocalReminder) {
+  setError('')
+  setDraftReminder({ ...reminder })
+  setEditingId(reminder.id)
+}
+
+function saveReminder() {
+  if (!draftReminder.label.trim() || !draftReminder.time) {
+    setError('Please enter a reminder name and time.')
+    return
+  }
+
+  const reminder = {
+    ...draftReminder,
+    label: draftReminder.label.trim(),
+    instructions: draftReminder.type === 'medication'
+      ? draftReminder.instructions.trim()
+      : '',
+  }
+
+  const updated = editingId === 'new'
+    ? [...localReminders, reminder]
+    : localReminders.map((item) =>
+        item.id === reminder.id ? reminder : item
+      )
+
+  updated.sort((a, b) => a.time.localeCompare(b.time))
+
+  if (!persistReminders(updated, recommendation.trim())) {
+    return
+  }
+
+  setLocalReminders(updated)
+  setEditingId(null)
+  setError('')
+}
+
+function deleteReminder(id: string) {
+  if (!window.confirm('Delete this reminder?')) return
+
+  const updated = localReminders.filter(
+    (item) => item.id !== id
+  )
+
+  if (!persistReminders(updated, recommendation.trim())) {
+    return
+  }
+
+  setLocalReminders(updated)
+  setEditingId(null)
+  setError('')
+}
+
+function cancelEditing() {
+  setEditingId(null)
+  setError('')
+}
+
+function renderReminderEditor() {
+  const inputStyle = {
+    width: '100%',
+    minWidth: 0,
+    padding: '10px',
+    border: '1px solid #d1c4dc',
+    borderRadius: 8,
+    background: 'white',
+    fontSize: 14,
+    boxSizing: 'border-box' as const,
+  }
+
+  return (
+    <div
+      style={{
+        background: '#fffdfd',
+        borderRadius: 12,
+        padding: 12,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        color: '#292531',
+      }}
+    >
+      <strong>
+        {editingId === 'new' ? 'New reminder' : 'Edit reminder'}
+      </strong>
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <label style={{ flex: 1, minWidth: 0, fontSize: 12 }}>
+          Reminder type
+          <select
+            style={inputStyle}
+            value={draftReminder.type}
+            onChange={(event) =>
+              setDraftReminder((previous) => ({
+                ...previous,
+                type: event.target.value as LocalReminder['type'],
+              }))
+            }
+          >
+            <option value="dialysis">Dialysis treatment</option>
+            <option value="medication">Medication</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+
+        <label style={{ width: '42%', fontSize: 12 }}>
+          Time
+          <input
+            type="time"
+            style={inputStyle}
+            value={draftReminder.time}
+            onChange={(event) =>
+              setDraftReminder((previous) => ({
+                ...previous,
+                time: event.target.value,
+              }))
+            }
+          />
+        </label>
+      </div>
+
+      <label style={{ fontSize: 12 }}>
+        {draftReminder.type === 'medication'
+          ? 'Medication name'
+          : 'Reminder name'}
+
+        <input
+          type="text"
+          style={inputStyle}
+          maxLength={100}
+          placeholder={
+            draftReminder.type === 'medication'
+              ? 'Enter medication name'
+              : 'Enter reminder name'
+          }
+          value={draftReminder.label}
+          onChange={(event) =>
+            setDraftReminder((previous) => ({
+              ...previous,
+              label: event.target.value,
+            }))
+          }
+        />
+      </label>
+
+      {draftReminder.type === 'medication' && (
+        <label style={{ fontSize: 12 }}>
+          Dosage / instructions (optional)
+          <input
+            type="text"
+            style={inputStyle}
+            maxLength={250}
+            placeholder="Enter prescribed instructions"
+            value={draftReminder.instructions}
+            onChange={(event) =>
+              setDraftReminder((previous) => ({
+                ...previous,
+                instructions: event.target.value,
+              }))
+            }
+          />
+        </label>
+      )}
+
+      {error && (
+        <p className="form-error">{error}</p>
+      )}
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button
+          type="button"
+          onClick={cancelEditing}
+          style={{
+            flex: 1,
+            padding: 10,
+            borderRadius: 8,
+            border: '1px solid #c8b8d3',
+            background: 'white',
+            cursor: 'pointer',
+          }}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          onClick={saveReminder}
+          style={{
+            flex: 1,
+            padding: 10,
+            borderRadius: 8,
+            border: 'none',
+            background: '#69557e',
+            color: 'white',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          Save reminder
+        </button>
+      </div>
+    </div>
+  )
+}
+
+ function createSchedule() {
+  setError('')
+
+  if (persistReminders(localReminders, recommendation.trim())) {
+    setRecommendation(recommendation.trim())
+    window.alert('Recommendation saved.')
+  }
+}
 
   async function toggleNotifications() {
     if (!notifications && 'Notification' in window) {
@@ -1615,51 +1893,216 @@ function Reminders({
 
   return (
     <main className="reminders-page">
-      <TreatmentHeader onBack={onBack} title="Treatment reminders" />
+      <TreatmentHeader onBack={onBack} title="Care reminders" />
       <section className="reminders-page__body">
         <div className="reminders-intro">
           <p className="kicker kicker--blue">YOUR CARE PLAN</p>
           <h1>Plan your treatment day.</h1>
-          <p>Add your doctor’s recommendation and we’ll create a simple daily schedule.</p>
+          <p>Set daily reminders for treatments, medications, and other care activities.</p>
         </div>
 
         <label className="recommendation-box">
-          <span>Doctor’s recommendation</span>
+         <span>Doctor's recommendation (optional)</span>
           <textarea
-            onChange={(event) => setRecommendation(event.target.value)}
-            placeholder="For example: Complete treatment three times each day…"
-            rows={5}
-            value={recommendation}
-          />
+  onChange={(event) => setRecommendation(event.target.value)}
+  placeholder="Enter any treatment instructions provided by your care team..."
+  rows={3}
+  maxLength={2000}
+  value={recommendation}
+/>
         </label>
         <button
-          className="button button--blue"
-          disabled={!recommendation.trim()}
-          onClick={createSchedule}
-          type="button"
-        >
-          Create reminders <ArrowIcon />
-        </button>
+  type="button"
+  onClick={createSchedule}
+  style={{
+    alignSelf: 'flex-end',
+    padding: '10px 16px',
+    borderRadius: 10,
+    border: '1px solid #c8b8d3',
+    background: '#e4d6e9',
+    color: '#625471',
+    fontSize: 13,
+    fontWeight: 600,
+    cursor: 'pointer',
+  }}
+>
+  Save recommendation
+</button>
         {error && <p className="form-error">{error}</p>}
 
-        <section className="generated-reminders">
-          <div className="reminder-section-heading">
-            <div>
-              <p>DAILY SCHEDULE</p>
-              <h2>Treatment reminders</h2>
-            </div>
-            <span>{schedule.length || 0} reminders</span>
-          </div>
-          {(schedule.length ? schedule : ['', '', '']).map((time, index) => (
-            <div className="generated-reminder" key={`${time}-${index}`}>
-              <span className="generated-reminder__check" />
-              <div>
-                <strong>{time || ' '}</strong>
-                <span>{time ? 'Treatment' : ' '}</span>
+       <section className="generated-reminders">
+  <div className="reminder-section-heading">
+    <div>
+      <p>DAILY SCHEDULE</p>
+      <h2>Your reminders</h2>
+    </div>
+    <span>{localReminders.length} reminders</span>
+  </div>
+
+  <div style={{
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 12,
+    marginTop: 12,
+  }}>
+    {localReminders.length === 0 && editingId === null && (
+      <p style={{ fontSize: 13, color: '#69577c' }}>
+        No reminders added yet.
+      </p>
+    )}
+
+    {localReminders.map((reminder) => (
+      <div key={reminder.id}>
+        {editingId === reminder.id ? (
+          renderReminderEditor()
+        ) : (
+          <div style={{
+            background: '#fffdfd',
+            borderRadius: 12,
+            padding: 14,
+            color: '#292531',
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+            }}>
+              <div style={{
+                width: 42,
+                height: 42,
+                flexShrink: 0,
+                borderRadius: 10,
+                background: reminder.type === 'medication'
+                  ? '#e1ecd9'
+                  : '#e4dcf3',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: 22,
+              }}>
+                {reminder.type === 'medication'
+                  ? '💊'
+                  : reminder.type === 'dialysis'
+                    ? '💧'
+                    : '⏰'}
+              </div>
+
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <strong style={{
+                  fontSize: 22,
+                  display: 'block',
+                  fontWeight: 600,
+                }}>
+                  {new Date(
+                    `2000-01-01T${reminder.time}`
+                  ).toLocaleTimeString('en-US', {
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  })}
+                </strong>
+
+                <div style={{
+                  fontSize: 15,
+                  fontWeight: 500,
+                  overflowWrap: 'anywhere',
+                }}>
+                  {reminder.label}
+                </div>
+
+                <div style={{
+                  fontSize: 12,
+                  color: '#756184',
+                  marginTop: 3,
+                }}>
+                  {reminder.type === 'dialysis'
+                    ? 'Dialysis treatment'
+                    : reminder.type === 'medication'
+                      ? 'Medication'
+                      : 'Other'}
+                </div>
+
+                {reminder.type === 'medication' &&
+                  reminder.instructions && (
+                    <div style={{
+                      fontSize: 13,
+                      marginTop: 5,
+                      overflowWrap: 'anywhere',
+                    }}>
+                      {reminder.instructions}
+                    </div>
+                  )}
               </div>
             </div>
-          ))}
-        </section>
+
+            <div style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              gap: 16,
+              borderTop: '1px solid #eee9f0',
+              marginTop: 12,
+              paddingTop: 8,
+            }}>
+              <button
+                type="button"
+                disabled={editingId !== null}
+                onClick={() => editReminder(reminder)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#625471',
+                  padding: 8,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                ✎ Edit
+              </button>
+
+              <button
+                type="button"
+                disabled={editingId !== null}
+                onClick={() => deleteReminder(reminder.id)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#a34d4d',
+                  padding: 8,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    ))}
+
+    {editingId === 'new' && renderReminderEditor()}
+
+    {editingId === null && (
+      <button
+        type="button"
+        onClick={addReminder}
+        style={{
+          width: '100%',
+          padding: 14,
+          borderRadius: 10,
+          border: '1px dashed #9b87b0',
+          background: '#f3eaf9',
+          color: '#625471',
+          fontWeight: 600,
+          cursor: 'pointer',
+        }}
+      >
+        + Add reminder
+      </button>
+    )}
+  </div>
+</section>
 
         <section className="notification-control">
           <div>
@@ -1967,6 +2410,7 @@ setMessage('Your mood has been recorded.')
 }
 
 function Home({
+  userId,
   moodEntries,
   name,
   onMood,
@@ -1974,6 +2418,7 @@ function Home({
   onReminders,
   onTrack,
 }: {
+  userId: string
   moodEntries: MoodEntryView[]
   name: string
   onMood: () => void
@@ -1983,6 +2428,33 @@ function Home({
 }) {
   const [selectedMetric, setSelectedMetric] = useState<HealthMetric>('weight')
   const [detailMetric, setDetailMetric] = useState<HealthMetric | null>(null)
+  const [homeReminders, setHomeReminders] = useState<LocalReminder[]>([])
+
+useEffect(() => {
+  if (!userId) {
+    setHomeReminders([])
+    return
+  }
+
+  try {
+    const saved = localStorage.getItem(
+      `logpd-care-reminders-${userId}`
+    )
+
+    const data = saved ? JSON.parse(saved) : null
+
+    const reminders: LocalReminder[] = data?.reminders ?? []
+
+    setHomeReminders(
+      reminders
+        .filter((item) => item.enabled)
+        .sort((a, b) => a.time.localeCompare(b.time))
+        .slice(0, 3)
+    )
+  } catch {
+    setHomeReminders([])
+  }
+}, [userId])
   const today = new Intl.DateTimeFormat('en', {
     weekday: 'long',
     month: 'long',
@@ -2159,26 +2631,71 @@ function Home({
 </span>
 
           </button>
-          <button className="care-action care-action--reminder" onClick={onReminders} type="button">
-            <span className="care-action__heading">
-              <strong>Reminders</strong>
-              <span>Treatment</span>
-            </span>
-            <span className="reminder-list" aria-hidden="true">
-              <i>
-                <b />
-                <em />
-              </i>
-              <i>
-                <b />
-                <em />
-              </i>
-              <i>
-                <b />
-                <em />
-              </i>
-            </span>
-          </button>
+         <button
+  className="care-action care-action--reminder"
+  onClick={onReminders}
+  type="button"
+>
+  <span className="care-action__heading">
+    <strong>Reminders</strong>
+    <span>Today's schedule</span>
+  </span>
+
+  <span
+    style={{
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 5,
+      width: '100%',
+    }}
+  >
+    {homeReminders.length === 0 ? (
+      <span style={{ fontSize: 12 }}>
+        No reminders scheduled
+      </span>
+    ) : (
+      homeReminders.map((reminder) => (
+        <span
+          key={reminder.id}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            background: 'rgba(255, 255, 255, 0.65)',
+            borderRadius: 8,
+            padding: '5px 8px',
+            gap: 2,
+            textAlign: 'left',
+            minWidth: 0,
+          }}
+        >
+          <strong style={{ fontSize: 12 }}>
+            {new Date(
+              `2000-01-01T${reminder.time}`
+            ).toLocaleTimeString('en-US', {
+              hour: 'numeric',
+              minute: '2-digit',
+            })}
+          </strong>
+
+          <span
+            style={{
+              fontSize: 11,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {reminder.label}
+          </span>
+        </span>
+      ))
+    )}
+  </span>
+
+  <span style={{ fontSize: 11, marginTop: 4 }}>
+    View schedule →
+  </span>
+</button>
           <button className="care-action care-action--other" type="button">
             <span className="care-action__icon">
               <Icon>
@@ -2337,6 +2854,7 @@ export default function App({
   if (screen === 'reminders' && user) {
     return (
       <Reminders
+      userId={user.id}
         initialPlan={plan}
         notificationsEnabled={user.notificationsEnabled ?? true}
         onBack={() => setScreen('home')}
@@ -2390,6 +2908,7 @@ export default function App({
 
   return (
     <Home
+      userId={user?.id ?? ''}
       moodEntries={moodEntries}
       name={user?.name ?? 'Alex'}
       onMood={() => setScreen('mood')}

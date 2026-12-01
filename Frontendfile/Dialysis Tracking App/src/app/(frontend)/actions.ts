@@ -12,13 +12,18 @@ export type AppUserView = {
   notificationsEnabled?: boolean | null
 }
 
+export type ReminderView = {
+  id: string
+  type: 'dialysis' | 'medication' | 'other'
+  label: string
+  time: string
+  instructions: string
+  enabled: boolean
+}
+
 export type PlanView = {
   recommendation: string
-  reminders: {
-    time: string
-    label: string
-    enabled: boolean
-  }[]
+  reminders: ReminderView[]
 }
 
 export type MoodEntryView = {
