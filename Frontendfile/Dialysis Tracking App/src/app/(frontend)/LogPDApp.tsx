@@ -152,8 +152,11 @@ function Auth({
         mode === 'login'
           ? await loginAction({ email, password })
           : await signupAction({ email, name, password })
-      if (result.ok) onSuccess(result.data)
-      else setError(result.error)
+      if (result.ok) {
+  window.location.reload()
+} else {
+  setError(result.error)
+}
     })
   }
 
@@ -1702,20 +1705,30 @@ function MoodTracker({
   onBack: () => void
   onEntriesChange: (entries: MoodEntryView[]) => void
 }) {
-  const [entries, setEntries] = useState(initialEntries)
-  const [mood, setMood] = useState<MoodEntryView['mood'] | null>(null)
-  const [energy, setEnergy] = useState<MoodEntryView['energy'] | null>(null)
-  const [note, setNote] = useState('')
-  const [message, setMessage] = useState('')
-  const [isPending, startTransition] = useTransition()
+ 
   const today = new Date()
   const dateKey = localDateKey(today)
+  const [selectedDate, setSelectedDate] = useState(dateKey)
+
+ const [entries, setEntries] = useState(initialEntries)
+const [mood, setMood] = useState<MoodEntryView['mood'] | null>(null)
+const [energy, setEnergy] = useState<MoodEntryView['energy'] | null>(null)
+const [note, setNote] = useState('')
+  const [message, setMessage] = useState('')
+  const [isPending, startTransition] = useTransition()
+
   const recentDays = Array.from({ length: 7 }, (_, index) => {
     const date = new Date(today)
     date.setDate(today.getDate() - (6 - index))
     return date
   })
-
+const selectedEntries = entries
+  .filter((entry) => entry.date.slice(0, 10) === selectedDate)
+  .sort(
+    (a, b) =>
+      new Date(b.createdAt).getTime() -
+      new Date(a.createdAt).getTime()
+  )
   function saveMood() {
     if (!mood || !energy) {
       setMessage('Choose a mood and energy level.')
@@ -1729,12 +1742,17 @@ function MoodTracker({
         return
       }
       const nextEntries = [
-        result.data,
-        ...entries.filter((entry) => entry.date.slice(0, 10) !== dateKey),
-      ]
+  result.data,
+  ...entries,
+]
       setEntries(nextEntries)
-      onEntriesChange(nextEntries)
-      setMessage('Today’s mood has been saved.')
+onEntriesChange(nextEntries)
+
+setMood(null)
+setEnergy(null)
+setNote('')
+
+setMessage('Your mood has been recorded.')
     })
   }
 
@@ -1745,7 +1763,7 @@ function MoodTracker({
         <section className="mood-calendar">
           <div className="mood-calendar__heading">
             <div>
-              <p>THIS WEEK</p>
+              <p>LAST 7 DAYS</p>
               <h1>Your mood</h1>
             </div>
             <span>{today.toLocaleDateString('en', { month: 'long' })}</span>
@@ -1755,12 +1773,27 @@ function MoodTracker({
               const key = localDateKey(date)
               const entry = entries.find((item) => item.date.slice(0, 10) === key)
               const face = moodOptions.find((item) => item.id === entry?.mood)?.face
-              return (
-                <div className={key === dateKey ? 'is-today' : ''} key={key}>
-                  <span>{date.toLocaleDateString('en', { weekday: 'narrow' })}</span>
-                  <strong>{date.getDate()}</strong>
-                  <i>{face ?? '·'}</i>
-                </div>
+                return (
+                <div
+  className={key === selectedDate ? 'is-today' : ''}
+  key={key}
+  role="button"
+  tabIndex={0}
+  aria-pressed={key === selectedDate}
+  aria-label={date.toLocaleDateString()}
+  onClick={() => setSelectedDate(key)}
+  onKeyDown={(event) => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      setSelectedDate(key)
+    }
+  }}
+  style={{ cursor: 'pointer' }}
+>
+  <span>{date.toLocaleDateString('en', { weekday: 'narrow' })}</span>
+  <strong>{date.getDate()}</strong>
+  <i>{face ?? '·'}</i>
+</div>
               )
             })}
           </div>
@@ -1821,11 +1854,115 @@ function MoodTracker({
             onClick={saveMood}
             type="button"
           >
-            {isPending ? 'Saving…' : 'Save today’s mood'} <ArrowIcon />
-          </button>
-        </section>
+           {isPending ? 'Saving…' : 'Record mood'} <ArrowIcon />
+          
+        </button>
       </section>
-    </main>
+
+      <section className="mood-checkin" style={{ marginTop: 16 }}>
+        <h2 style={{ fontSize: 18, marginBottom: 8 }}>
+          Mood history
+        </h2>
+        
+
+        <p style={{ fontSize: 13, marginBottom: 16 }}>
+          {new Date(`${selectedDate}T12:00:00`).toLocaleDateString(
+            'en-US',
+            {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            }
+          )}
+          {' · '}
+          {selectedEntries.length}{' '}
+          {selectedEntries.length === 1 ? 'entry' : 'entries'}
+        </p>
+
+        {selectedEntries.length === 0 ? (
+          <p style={{ fontSize: 14, color: '#827980' }}>
+            No moods recorded for this day.
+          </p>
+        ) : (
+          selectedEntries.map((entry) => (
+            <div
+              key={entry.id}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 12,
+                padding: '14px 0',
+                borderTop: '1px solid #e5dfd4',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 26,
+                  background: '#f3eddf',
+                  borderRadius: 12,
+                  padding: 10,
+                }}
+              >
+                {moodOptions.find(
+                  (option) => option.id === entry.mood
+                )?.face}
+              </div>
+
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <strong style={{ textTransform: 'capitalize' }}>
+                    {entry.mood}
+                  </strong>
+
+                  <span style={{ fontSize: 12, color: '#827980' }}>
+                    {new Date(entry.createdAt).toLocaleTimeString(
+                      'en-US',
+                      {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      }
+                    )}
+                  </span>
+                </div>
+
+                <p
+                  style={{
+                    fontSize: 13,
+                    textTransform: 'capitalize',
+                    marginTop: 4,
+                  }}
+                >
+                  Energy: {entry.energy}
+                </p>
+
+                {entry.note && (
+                  <p
+                    style={{
+                      fontSize: 13,
+                      marginTop: 8,
+                      overflowWrap: 'anywhere',
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {entry.note}
+                  </p>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </section>
+
+    </section>
+  </main>
+
   )
 }
 
@@ -1887,11 +2024,24 @@ function Home({
     pulse: ['74', '71', '73', '70', '75', '72', '72'],
   }
   const recentMoodDays = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date()
-    date.setDate(date.getDate() - (6 - index))
-    const key = localDateKey(date)
-    return moodEntries.find((entry) => entry.date.slice(0, 10) === key)
-  })
+  const date = new Date()
+  date.setDate(date.getDate() - (6 - index))
+  const key = localDateKey(date)
+
+  const entry = moodEntries
+    .filter((item) => item.date.slice(0, 10) === key)
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() -
+        new Date(a.createdAt).getTime()
+    )[0]
+
+  return {
+    date,
+    entry,
+    key,
+  }
+})
 
   return (
     <main className="home">
@@ -1963,18 +2113,51 @@ function Home({
           <button className="care-action care-action--medication" onClick={onMood} type="button">
             <span className="care-action__heading">
               <strong>Mood tracker</strong>
-              <span>This week</span>
+              <span>Last 7 days</span>
             </span>
-            <span className="habit-grid mood-preview" aria-label="Recent moods">
-              {recentMoodDays.map((entry, index) => (
-                <i
-                  className={`habit-day ${entry ? `is-${entry.energy}` : ''}`}
-                  key={`${entry?.id ?? 'empty'}-${index}`}
-                >
-                  {moodOptions.find((option) => option.id === entry?.mood)?.face}
-                </i>
-              ))}
-            </span>
+            
+<span
+  className="habit-grid mood-preview"
+  aria-label="Recent moods"
+  style={{
+  gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+  gap: 4,
+  marginTop: 12,
+  marginBottom: 'auto',
+}}
+>
+  {recentMoodDays.map(({ date, entry, key }) => (
+    <span
+      key={key}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 4,
+      }}
+    >
+      <span style={{ fontSize: 10 }}>
+        {date.toLocaleDateString('en', { weekday: 'narrow' })}
+      </span>
+
+      <i
+        className={`habit-day ${entry ? `is-${entry.energy}` : ''}`}
+        style={{
+          width: '100%',
+          height: 26,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {moodOptions.find(
+          (option) => option.id === entry?.mood
+        )?.face ?? '·'}
+      </i>
+    </span>
+  ))}
+</span>
+
           </button>
           <button className="care-action care-action--reminder" onClick={onReminders} type="button">
             <span className="care-action__heading">
@@ -2141,9 +2324,8 @@ export default function App({
         onBack={() => setScreen('home')}
         onEmergency={() => setScreen('emergency')}
         onLogout={() => {
-          setUser(null)
-          setScreen('welcome')
-        }}
+  window.location.reload()
+}}
         onPrivacy={() => setScreen('privacy')}
         onSettings={() => setScreen('settings')}
         onUserChange={setUser}

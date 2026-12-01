@@ -27,6 +27,7 @@ export type MoodEntryView = {
   id: string
   mood: 'great' | 'good' | 'okay' | 'low' | 'difficult'
   note?: string | null
+  createdAt: string
 }
 
 export type EmergencyContactView = {
@@ -243,6 +244,7 @@ export async function setNotificationsAction(
 
 // MOOD ENTRIES
 
+
 export async function saveMoodAction(input: {
   date: string
   energy: string
@@ -258,11 +260,76 @@ export async function saveMoodAction(input: {
     }
   }
 
+  const mood = input.mood
+  const energy = input.energy
+  const note = input.note.trim()
+
+  if (!['great', 'good', 'okay', 'low', 'difficult'].includes(mood)) {
+    return {
+      ok: false,
+      error: 'Please select how you are feeling.',
+    }
+  }
+
+  if (!['low', 'steady', 'good'].includes(energy)) {
+    return {
+      ok: false,
+      error: 'Please select your energy level.',
+    }
+  }
+
+  if (note.length > 2000) {
+    return {
+      ok: false,
+      error: 'Please limit your note to 2000 characters.',
+    }
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
+    return {
+      ok: false,
+      error: 'Invalid mood entry date.',
+    }
+  }
+
+  const supabase = await createClient()
+
+  
+const { data, error } = await supabase
+  .from('mood_entries')
+  .insert({
+    user_id: user.id,
+    entry_date: input.date,
+    mood: mood,
+    energy: energy,
+    notes: note || null,
+  })
+  .select('id, entry_date, mood, energy, notes, created_at')
+  .single()
+
+
+  if (error || !data) {
+    console.error('Mood save failed:', error?.code)
+
+    return {
+      ok: false,
+      error: 'Unable to save your mood. Please try again.',
+    }
+  }
+
   return {
-    ok: false,
-    error: 'Mood storage has not been connected to Supabase yet.',
+    ok: true,
+    data: {
+      id: data.id,
+      date: data.entry_date,
+      mood: data.mood as MoodEntryView['mood'],
+      energy: data.energy as MoodEntryView['energy'],
+      note: data.notes,
+      createdAt: data.created_at,
+    },
   }
 }
+
 
 // EMERGENCY CONTACTS
 
