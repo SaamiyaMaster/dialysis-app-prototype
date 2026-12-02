@@ -332,7 +332,11 @@ function TreatmentForm({
   onBack: () => void
   onSave: () => void
 }) {
-  const option = treatmentOptions.find((item) => item.id === kind)!
+  const [selectedKind, setSelectedKind] = useState<TreatmentKind | null>(null)
+
+const option = treatmentOptions.find(
+  (item) => item.id === selectedKind
+)
 const now = new Date()
 const defaultDate = `${now.getFullYear()}-${String(
   now.getMonth() + 1
@@ -373,18 +377,21 @@ const [comments, setComments] = useState('')
     alert('Treatment date and time cannot be in the future.')
     return
   }
-
+if (!selectedKind) {
+  alert('Please select your dialysis bag before saving.')
+  return
+}
   onSave()
 }
 
   return (
-    <main className={`treatment-form-page treatment-form-page--${kind}`}>
-      <TreatmentHeader onBack={onBack} title="Treatment details" />
-      <section className="treatment-form-page__body">
-        <div className="form-hero">
-          <span>COLOR OF BAG</span>
-          <h1>{option.label}</h1>
-        </div>
+    <main className="treatment-form-page">
+  <TreatmentHeader onBack={onBack} title="Treatment details" />
+  <section className="treatment-form-page__body">
+    <div className="form-hero">
+      <span>TODAY'S SESSION</span>
+      <h1>Record your treatment</h1>
+    </div>
 
         <form className="treatment-data-form" onSubmit={submit}>
                     <p
@@ -525,89 +532,7 @@ max={weightUnit === 'kg' ? 350 : 771.6}
               </select>
             </div>
           </div>
-                    <div className="data-row">
-            <span style={{ fontSize: '12px', fontWeight: 600 }}>
-              Amount in
-            </span>
 
-            <div className="input-with-unit">
-              <input
-                aria-label="Amount in"
-                value={amountIn}
-                placeholder="2000"
-                inputMode="numeric"
-                type="number"
-                min="0"
-max="5000"
-step="1"
-onInvalid={(event) => {
-  const input = event.currentTarget
-
-  if (
-    input.validity.rangeUnderflow ||
-    input.validity.rangeOverflow
-  ) {
-    input.setCustomValidity(
-      'Please enter an amount between 0 and 5000 mL.'
-    )
-  } else if (input.validity.stepMismatch) {
-    input.setCustomValidity(
-      'Please enter a whole number in mL.'
-    )
-  }
-}}
-onInput={(event) => {
-  event.currentTarget.setCustomValidity('')
-}}
-                onChange={(event) => {
-                  setAmountIn(event.target.value)
-                }}
-              />
-              <span>mL</span>
-            </div>
-          </div>
-
-          <div className="data-row">
-            <span style={{ fontSize: '12px', fontWeight: 600 }}>
-              Drainage out
-            </span>
-
-            <div className="input-with-unit">
-              <input
-                aria-label="Drainage out"
-                value={drainageOut}
-                placeholder="2300"
-                inputMode="numeric"
-                type="number"
-                min="0"
-max="6000"
-step="1"
-onInvalid={(event) => {
-  const input = event.currentTarget
-
-  if (
-    input.validity.rangeUnderflow ||
-    input.validity.rangeOverflow
-  ) {
-    input.setCustomValidity(
-      'Please enter a drainage volume between 0 and 6000 mL.'
-    )
-  } else if (input.validity.stepMismatch) {
-    input.setCustomValidity(
-      'Please enter a whole number in mL.'
-    )
-  }
-}}
-onInput={(event) => {
-  event.currentTarget.setCustomValidity('')
-}}
-                onChange={(event) => {
-                  setDrainageOut(event.target.value)
-                }}
-              />
-              <span>mL</span>
-            </div>
-          </div>
                     <div className="data-row">
             <span style={{ fontSize: '12px', fontWeight: 600 }}>
               Temperature
@@ -908,6 +833,89 @@ onInput={(event) => {
                 </p>
               )}
           </div>
+                              <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              Amount in
+            </span>
+
+            <div className="input-with-unit">
+              <input
+                aria-label="Amount in"
+                value={amountIn}
+                placeholder="2000"
+                inputMode="numeric"
+                type="number"
+                min="0"
+max="5000"
+step="1"
+onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (
+    input.validity.rangeUnderflow ||
+    input.validity.rangeOverflow
+  ) {
+    input.setCustomValidity(
+      'Please enter an amount between 0 and 5000 mL.'
+    )
+  } else if (input.validity.stepMismatch) {
+    input.setCustomValidity(
+      'Please enter a whole number in mL.'
+    )
+  }
+}}
+onInput={(event) => {
+  event.currentTarget.setCustomValidity('')
+}}
+                onChange={(event) => {
+                  setAmountIn(event.target.value)
+                }}
+              />
+              <span>mL</span>
+            </div>
+          </div>
+
+          <div className="data-row">
+            <span style={{ fontSize: '12px', fontWeight: 600 }}>
+              Drainage out
+            </span>
+
+            <div className="input-with-unit">
+              <input
+                aria-label="Drainage out"
+                value={drainageOut}
+                placeholder="2300"
+                inputMode="numeric"
+                type="number"
+                min="0"
+max="6000"
+step="1"
+onInvalid={(event) => {
+  const input = event.currentTarget
+
+  if (
+    input.validity.rangeUnderflow ||
+    input.validity.rangeOverflow
+  ) {
+    input.setCustomValidity(
+      'Please enter a drainage volume between 0 and 6000 mL.'
+    )
+  } else if (input.validity.stepMismatch) {
+    input.setCustomValidity(
+      'Please enter a whole number in mL.'
+    )
+  }
+}}
+onInput={(event) => {
+  event.currentTarget.setCustomValidity('')
+}}
+                onChange={(event) => {
+                  setDrainageOut(event.target.value)
+                }}
+              />
+              <span>mL</span>
+            </div>
+          </div>
           <div className="data-row">
             <span style={{ fontSize: '12px', fontWeight: 600 }}>
               Blood sugar
@@ -1063,9 +1071,53 @@ onInput={(event) => {
               {comments.length}/2000 characters
             </p>
           </div>
-          <button className="button button--blue" type="submit">
-            Save {option.label.toLowerCase()} treatment <ArrowIcon />
-          </button>
+          <div style={{ marginTop: 20, marginBottom: 16 }}>
+  <h2 style={{ fontSize: 18, marginBottom: 6 }}>
+    Select your dialysis bag
+  </h2>
+
+  <p style={{ fontSize: 13, color: '#62777e', marginBottom: 12 }}>
+    Select the color and solution that match the bag you are using.
+  </p>
+
+  <div className="treatment-options">
+    {treatmentOptions.map((item) => (
+      <button
+        key={item.id}
+        className={`treatment-option treatment-option--${item.id}`}
+        onClick={() => setSelectedKind(item.id)}
+        aria-pressed={selectedKind === item.id}
+        type="button"
+        style={{
+          outline: selectedKind === item.id
+            ? '3px solid #173c47'
+            : 'none',
+          outlineOffset: 2,
+        }}
+      >
+        <strong>{item.label}</strong>
+        <span>{item.strength}</span>
+
+        {selectedKind === item.id && (
+          <span style={{ fontWeight: 600 }}>
+            ✓ Selected
+          </span>
+        )}
+      </button>
+    ))}
+  </div>
+</div>
+
+<button
+  className="button button--blue"
+  type="submit"
+  disabled={!selectedKind}
+>
+  {option
+    ? `Save ${option.label.toLowerCase()} treatment`
+    : 'Select a bag to continue'}
+  <ArrowIcon />
+</button>
         </form>
       </section>
     </main>
@@ -2813,27 +2865,15 @@ export default function App({
     )
   }
 
-  if (screen === 'treatment') {
-    return (
-      <TreatmentMenu
-        onBack={() => setScreen('home')}
-        onSelect={(kind) => {
-          setTreatmentKind(kind)
-          setScreen('treatment-form')
-        }}
-      />
-    )
-  }
-
-  if (screen === 'treatment-form') {
-    return (
-      <TreatmentForm
-        kind={treatmentKind}
-        onBack={() => setScreen('treatment')}
-        onSave={() => setScreen('home')}
-      />
-    )
-  }
+  if (screen === 'treatment' || screen === 'treatment-form') {
+  return (
+    <TreatmentForm
+      kind={treatmentKind}
+      onBack={() => setScreen('home')}
+      onSave={() => setScreen('home')}
+    />
+  )
+}
 
   if (screen === 'profile' && user) {
     return (
