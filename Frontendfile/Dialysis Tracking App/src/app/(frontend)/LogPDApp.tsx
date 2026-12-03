@@ -24,7 +24,6 @@ type Screen =
   | 'auth'
   | 'home'
   | 'treatment'
-  | 'treatment-form'
   | 'profile'
   | 'reminders'
   | 'mood'
@@ -287,48 +286,10 @@ const treatmentOptions: {
   { id: 'purple', label: 'Purple', strength: '1.5%' },
 ]
 
-function TreatmentMenu({
-  onBack,
-  onSelect,
-}: {
-  onBack: () => void
-  onSelect: (kind: TreatmentKind) => void
-}) {
-  return (
-    <main className="treatment-flow">
-      <TreatmentHeader onBack={onBack} title="Track treatment" />
-      <section className="treatment-flow__body">
-        <p className="kicker kicker--blue">TODAY’S SESSION</p>
-        <h1>Choose your treatment.</h1>
-        <p className="treatment-flow__intro">
-          Select the color that matches the bag you are using today.
-        </p>
-
-        <div className="treatment-options">
-          {treatmentOptions.map((option) => (
-            <button
-              aria-label={`Start ${option.label} treatment`}
-              className={`treatment-option treatment-option--${option.id}`}
-              key={option.id}
-              onClick={() => onSelect(option.id)}
-              type="button"
-            >
-              <strong>{option.label}</strong>
-              <span>{option.strength}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-    </main>
-  )
-}
-
 function TreatmentForm({
-  kind,
   onBack,
   onSave,
 }: {
-  kind: TreatmentKind
   onBack: () => void
   onSave: () => void
 }) {
@@ -2835,7 +2796,6 @@ export default function App({
   const [plan, setPlan] = useState<PlanView | null>(initialPlan)
   const [screen, setScreen] = useState<Screen>(initialUser ? 'home' : 'welcome')
   const [authMode, setAuthMode] = useState<AuthMode>('create')
-  const [treatmentKind, setTreatmentKind] = useState<TreatmentKind>('green')
 
   if (screen === 'welcome') {
     return (
@@ -2865,10 +2825,9 @@ export default function App({
     )
   }
 
-  if (screen === 'treatment' || screen === 'treatment-form') {
+  if (screen === 'treatment') {
   return (
     <TreatmentForm
-      kind={treatmentKind}
       onBack={() => setScreen('home')}
       onSave={() => setScreen('home')}
     />
