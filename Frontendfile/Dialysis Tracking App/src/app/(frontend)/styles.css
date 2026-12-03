@@ -218,18 +218,17 @@ h2,
 
 .hero-visual__drop {
   align-items: center;
-  background: var(--yellow);
-  border-radius: 50%;
-  box-shadow: 0 24px 55px rgba(0, 25, 31, 0.32);
-  color: #86679a;
+  background: #fcf8e9;
+border-radius: 50%;
+box-shadow: 0 8px 24px rgba(74, 58, 83, 0.12);
   display: flex;
-  height: 128px;
+  height: 150px;
   justify-content: center;
   left: 50%;
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  width: 128px;
+  width: 150px;
 }
 
 .hero-visual__pulse {

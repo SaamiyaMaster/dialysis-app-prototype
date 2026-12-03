@@ -10,7 +10,7 @@ const title = makeSiteSettings.title ?? defaultTitle
 const description =
   makeSiteSettings.description ??
   'A calm companion for tracking dialysis treatments, health trends, and reminders.'
-const favicon = makeSiteSettings.icons?.icon
+const favicon = '/logpd-logo.png'
 const socialImage = makeSiteSettings.openGraph?.image
 const googleAnalyticsId = sanitizeHtmlAttribute(makeSiteSettings.analytics?.googleAnalyticsId)
 
@@ -19,7 +19,10 @@ export const metadata: Metadata = {
   title,
   description,
   robots: makeSiteSettings.robots?.index === false ? { follow: false, index: false } : undefined,
-  icons: favicon ? { icon: favicon } : undefined,
+  icons: {
+  icon: favicon,
+  apple: favicon,
+},
   openGraph: {
     title,
     description,

@@ -80,7 +80,15 @@ function Brand({ light = false }: { light?: boolean }) {
   return (
     <div className={`brand ${light ? 'brand--light' : ''}`}>
       <span className="brand__mark">
-        <DropIcon size={18} />
+       <img
+  src="/logpd-logo.png"
+  alt=""
+  style={{
+    width: '48px',
+    height: '48px',
+    objectFit: 'contain',
+  }}
+/>
       </span>
       <span>LogPD</span>
     </div>
@@ -102,7 +110,16 @@ function Welcome({ onContinue, onLogin }: { onContinue: () => void; onLogin: () 
           <div className="hero-visual__orbit hero-visual__orbit--outer" />
           <div className="hero-visual__orbit hero-visual__orbit--inner" />
           <div className="hero-visual__drop">
-            <DropIcon size={72} />
+            <img
+  src="/logpd-logo.png"
+  alt="LogPD logo"
+  style={{
+  width: '110px',
+  height: '110px',
+  objectFit: 'contain',
+  transform: 'translateX(5px)',
+}}
+/>
           </div>
           <span className="hero-visual__pulse" />
           <span className="hero-visual__dot hero-visual__dot--one" />
